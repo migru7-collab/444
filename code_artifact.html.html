@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>互動式句型排列學習</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #4f46e5;
+            --success-color: #10b981;
+            --error-color: #ef4444;
+        }
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f8fafc;
+            background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
+            background-size: 20px 20px;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .word-item {
+            display: inline-block;
+            padding: 0.75rem 1.5rem;
+            background: white;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 1.25rem;
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.2s;
+            margin: 4px;
+            box-shadow: 0 4px 0 #e2e8f0;
+        }
+        .word-item:active { transform: translateY(4px); box-shadow: none; }
+        .word-item:hover { border-color: var(--primary-color); color: var(--primary-color); }
+        .drop-zone {
+            min-height: 100px;
+            background: #ffffff;
+            border: 3px dashed #cbd5e1;
+            border-radius: 16px;
+            display: flex;
+            flex-wrap: wrap;
+            padding: 20px;
+            gap: 10px;
+            align-items: center;
+            transition: all 0.3s;
+        }
+        .drop-zone.correct { border-color: var(--success-color); background: #f0fdf4; }
+        .drop-zone.incorrect { border-color: var(--error-color); background: #fef2f2; animation: shake 0.5s; }
+        @keyframes shake { 10%, 90% { transform: translate3d(-2px, 0, 0); } 20%, 80% { transform: translate3d(4px, 0, 0); } }
+        
+        .confetti { position: fixed; width: 10px; height: 10px; pointer-events: none; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-4xl mx-auto">
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl font-bold text-indigo-900 mb-4">句型排列小學堂</h1>
+            <div class="w-full bg-gray-200 rounded-full h-4 mb-2 overflow-hidden">
+                <div id="progress-bar" class="bg-indigo-600 h-4 transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <p id="progress-text" class="text-sm text-gray-600">已完成: 0 / 5</p>
+        </header>
+
+        <div id="app" class="space-y-8"></div>
+    </div>
+
+    <div id="modal" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl p-8 text-center max-w-sm w-full shadow-2xl">
+            <div class="text-6xl mb-4">🎉</div>
+            <h2 class="text-2xl font-bold mb-2">太棒了！</h2>
+            <p class="text-gray-600 mb-6">你完成了所有的練習！</p>
+            <button onclick="location.reload()" class="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold">再玩一次</button>
+        </div>
+    </div>
+
+    <script>
+        const exercises = [
+            { id: 1, label: "因果關係", sentence: "因為今天下大雨，所以我們取消了戶外教學。", chunks: ["因為", "今天", "下大雨", "，", "所以", "我們", "取消了", "戶外教學", "。"] },
+            { id: 2, label: "遞進關係", sentence: "小明不但功課很好，而且非常樂於助人。", chunks: ["小明", "不但", "功課很好", "，", "而且", "非常", "樂於助人", "。"] },
+            { id: 3, label: "轉折關係", sentence: "雖然這道題目很難，但是我還是努力把它算出來了。", chunks: ["雖然", "這道題目", "很難", "，", "但是我", "還是", "努力", "把它", "算出來了", "。"] },
+            { id: 4, label: "同時動作", sentence: "媽媽在廚房一邊煮飯，一邊哼著輕快的歌。", chunks: ["媽媽", "在廚房", "一邊", "煮飯", "，", "一邊", "哼著", "輕快的歌", "。"] },
+            { id: 5, label: "假設語氣", sentence: "如果明天天氣放晴，我們就去公園騎腳踏車。", chunks: ["如果", "明天", "天氣放晴", "，", "我們", "就去", "公園", "騎腳踏車", "。"] }
+        ];
+
+        const synth = window.speechSynthesis;
+        function speak(text) {
+            const cleanText = text.replace(/[，。！？]/g, '');
+            if(!cleanText) return;
+            const utter = new SpeechSynthesisUtterance(cleanText);
+            utter.lang = 'zh-TW';
+            synth.speak(utter);
+        }
+
+        const app = document.getElementById('app');
+        exercises.forEach((ex, idx) => {
+            const shuffled = [...ex.chunks].sort(() => Math.random() - 0.5);
+            const div = document.createElement('div');
+            div.className = "bg-white p-6 rounded-2xl shadow-sm border border-slate-100";
+            div.innerHTML = `
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold text-indigo-700">${ex.label}</h2>
+                    <button class="text-indigo-600 hover:bg-indigo-100 p-2 rounded-full" onclick="speak('${ex.sentence}')">🔊</button>
+                </div>
+                <div class="flex flex-wrap gap-2 mb-4" id="bank-${ex.id}">
+                    ${shuffled.map(w => `<div class="word-item" onclick="move(this, ${ex.id})">${w}</div>`).join('')}
+                </div>
+                <div class="drop-zone" id="zone-${ex.id}" data-target="${ex.sentence}"></div>
+                <button onclick="check(${ex.id})" class="mt-4 w-full bg-indigo-600 text-white py-3 rounded-xl font-bold active:scale-95 transition">檢查答案</button>
+            `;
+            app.appendChild(div);
+        });
+
+        function move(el, id) {
+            const bank = document.getElementById(`bank-${id}`);
+            const zone = document.getElementById(`zone-${id}`);
+            if (el.parentElement === bank) {
+                zone.appendChild(el);
+            } else {
+                bank.appendChild(el);
+            }
+            speak(el.innerText);
+        }
+
+        function check(id) {
+            const zone = document.getElementById(`zone-${id}`);
+            const userAns = Array.from(zone.children).map(c => c.innerText).join('');
+            if (userAns === zone.dataset.target) {
+                zone.classList.add('correct');
+                zone.classList.remove('incorrect');
+                updateProgress();
+            } else {
+                zone.classList.add('incorrect');
+                setTimeout(() => zone.classList.remove('incorrect'), 500);
+            }
+        }
+
+        let finished = 0;
+        function updateProgress() {
+            finished++;
+            const bar = document.getElementById('progress-bar');
+            const percent = (finished / exercises.length) * 100;
+            bar.style.width = `${percent}%`;
+            document.getElementById('progress-text').innerText = `已完成: ${finished} / ${exercises.length}`;
+            if (finished === exercises.length) {
+                document.getElementById('modal').classList.remove('hidden');
+                triggerConfetti();
+            }
+        }
+
+        function triggerConfetti() {
+            for(let i=0; i<50; i++) {
+                const c = document.createElement('div');
+                c.className = 'confetti bg-indigo-500 rounded-full';
+                c.style.left = Math.random() * 100 + 'vw';
+                c.style.top = '-10px';
+                c.style.animation = `fall ${Math.random() * 2 + 1}s linear`;
+                document.body.appendChild(c);
+            }
+        }
+    </script>
+    <style>@keyframes fall { to { transform: translateY(100vh) rotate(360deg); } }</style>
+</body>
+</html>
